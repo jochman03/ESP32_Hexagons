@@ -3,9 +3,11 @@ idf_component_register(
         "src/app_hex.c"
         "src/app_state.c"
         "src/app_config.c"
+        "src/app_effects.c"
     INCLUDE_DIRS 
         "inc"
     PRIV_REQUIRES
         platform
         nvs_flash
+        esp_timer
 )

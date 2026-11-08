@@ -1,29 +1,32 @@
+/*
+ *  app_effects.h
+ *
+ *  Created on: 05 Nov 2026
+ *  Author: jochman03
+ */
+
 #ifndef APP_HEX_H
 #define APP_HEX_H
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stddef.h>
 
-typedef enum { STATIC, STARLIGHT, FADE } HexMode_T;
+#include "app_config.h"
 
-void hex_init(void);
+#define APP_HEX_COUNT 15
 
-void hex_set_mode(HexMode_T mode);
-HexMode_T hex_get_mode(void);
+void app_hex_init(void);
 
-void hex_set_speed(uint8_t speed);
-uint8_t hex_get_speed(void);
+bool app_hex_colors_set(const uint8_t colors[APP_HEX_COUNT * 3U]);
 
-void hex_set_enabled(bool enabled);
-bool hex_is_enabled(void);
+bool app_hex_color_set(size_t index, const uint8_t color[3]);
+bool app_hex_color_get(size_t index, uint8_t color[3]);
 
-void hex_set_color(int hexIndex, uint8_t r, uint8_t g, uint8_t b);
+void app_hex_enabled_set(bool enabled);
+bool app_hex_enabled_get(void);
 
-uint8_t hex_get_color_r(int hexIndex);
-uint8_t hex_get_color_g(int hexIndex);
-uint8_t hex_get_color_b(int hexIndex);
-
-bool hex_get_state(app_config_hex_t* state);
-bool hex_apply_state(const app_config_hex_t* state);
+bool app_hex_state_get(app_config_hex_t* state);
+bool app_hex_state_set(const app_config_hex_t* state);
 
 #endif // APP_HEX_H

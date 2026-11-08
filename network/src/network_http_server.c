@@ -26,6 +26,7 @@
 
 #include "app_hex.h"
 #include "app_state.h"
+#include "app_effects.h"
 #include "app_config.h"
 
 static bool time_unit_is_valid(int unit);
@@ -384,13 +385,13 @@ esp_err_t http_server_set_speed_handler(httpd_req_t* req) {
 
     int speed = cJSON_IsString(value) ? atoi(value->valuestring) : value->valueint;
 
-    if (speed < 50 || speed > 200) {
+    if (speed < 0 || speed > 200) {
         cJSON_Delete(root);
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid speed");
         return ESP_FAIL;
     }
 
-    hex_set_speed((uint8_t)speed);
+    app_effects_speed_set((uint8_t)speed);
 
     cJSON_Delete(root);
     httpd_resp_sendstr(req, "OK");
@@ -448,15 +449,15 @@ esp_err_t http_server_set_mode_handler(httpd_req_t* req) {
 
     switch (mode) {
         case 0:
-            hex_set_mode(STATIC);
+            app_effects_mode_set(APP_EFFECTS_STATIC);
             break;
 
         case 1:
-            hex_set_mode(FADE);
+            app_effects_mode_set(APP_EFFECTS_FADE);
             break;
 
         case 2:
-            hex_set_mode(STARLIGHT);
+            app_effects_mode_set(APP_EFFECTS_STARLIGHT);
             break;
 
         default:
@@ -520,6 +521,20 @@ esp_err_t http_server_set_colors_handler(httpd_req_t* req) {
     }
 
     int count = cJSON_GetArraySize(colors);
+    if (count > APP_HEX_COUNT) {
+        cJSON_Delete(root);
+        free(buf);
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
+
+    app_config_hex_t state;
+    if (!app_hex_state_get(&state)) {
+        cJSON_Delete(root);
+        free(buf);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid hexagons number");
+        return ESP_FAIL;
+    }
 
     for (int i = 0; i < count; i++) {
         cJSON* color = cJSON_GetArrayItem(colors, i);
@@ -527,11 +542,19 @@ esp_err_t http_server_set_colors_handler(httpd_req_t* req) {
         if (!cJSON_IsArray(color) || cJSON_GetArraySize(color) != 3)
             continue;
 
-        uint8_t r = (uint8_t)cJSON_GetArrayItem(color, 0)->valueint;
-        uint8_t g = (uint8_t)cJSON_GetArrayItem(color, 1)->valueint;
-        uint8_t b = (uint8_t)cJSON_GetArrayItem(color, 2)->valueint;
+        uint8_t rgb_color[3] = {
+            (uint8_t)cJSON_GetArrayItem(color, 0)->valueint,
+            (uint8_t)cJSON_GetArrayItem(color, 1)->valueint,
+            (uint8_t)cJSON_GetArrayItem(color, 2)->valueint,
+        };
 
-        hex_set_color(i, r, g, b);
+        memcpy(&state.colors[i * 3U], rgb_color, 3U);
+    }
+    if (!app_hex_colors_set(state.colors)) {
+        cJSON_Delete(root);
+        free(buf);
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
     }
 
     cJSON_Delete(root);
@@ -544,11 +567,16 @@ esp_err_t http_server_get_colors_handler(httpd_req_t* req) {
     cJSON* root = cJSON_CreateObject();
     cJSON* colors = cJSON_CreateArray();
 
-    for (int i = 0; i < HEX_COUNT; i++) {
+    for (int i = 0; i < APP_HEX_COUNT; i++) {
         cJSON* rgb = cJSON_CreateArray();
-        cJSON_AddItemToArray(rgb, cJSON_CreateNumber(hex_get_color_r(i)));
-        cJSON_AddItemToArray(rgb, cJSON_CreateNumber(hex_get_color_g(i)));
-        cJSON_AddItemToArray(rgb, cJSON_CreateNumber(hex_get_color_b(i)));
+        uint8_t rgb_color[3] = {0};
+        if (!app_hex_color_get(i, rgb_color)) {
+            httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "INvalid arguments");
+            return ESP_FAIL;
+        }
+        cJSON_AddItemToArray(rgb, cJSON_CreateNumber(rgb_color[0]));
+        cJSON_AddItemToArray(rgb, cJSON_CreateNumber(rgb_color[1]));
+        cJSON_AddItemToArray(rgb, cJSON_CreateNumber(rgb_color[2]));
 
         cJSON_AddItemToArray(colors, rgb);
     }
@@ -567,9 +595,9 @@ esp_err_t http_server_get_colors_handler(httpd_req_t* req) {
 }
 
 esp_err_t http_server_get_status_handler(httpd_req_t* req) {
-    int mode = (int)hex_get_mode();
-    int speed = hex_get_speed();
-    bool enabled = hex_is_enabled();
+    int mode = (int)app_effects_mode_get();
+    int speed = app_effects_speed_get();
+    bool enabled = app_hex_enabled_get();
 
     char response[96];
 
@@ -928,7 +956,7 @@ esp_err_t http_server_set_hex_enabled_handler(httpd_req_t* req) {
 
     cJSON_Delete(root);
 
-    hex_set_enabled(enabled);
+    app_hex_enabled_set(enabled);
 
     httpd_resp_set_type(req, "application/json");
     httpd_resp_sendstr(req, "{\"status\":\"ok\"}");

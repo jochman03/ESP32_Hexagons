@@ -60,7 +60,7 @@ static void state_save_task(void* arg) {
 
             ESP_LOGI(TAG, "Saving state to NVS");
             app_config_hex_t current_state;
-            if (hex_get_state(&current_state)) {
+            if (app_hex_state_get(&current_state)) {
                 if (app_config_hex_save(&current_state)) {
                     ESP_LOGI(TAG, "State saved");
 

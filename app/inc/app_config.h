@@ -12,7 +12,7 @@
 #include <stdint.h>
 
 #define CONFIG_VERSION 4
-#define HEX_COUNT      15
+#define APP_HEX_COUNT  15
 
 typedef struct app_config_hex_t {
     uint32_t version;
@@ -21,7 +21,7 @@ typedef struct app_config_hex_t {
 
     uint8_t mode;
     uint8_t speed;
-    uint8_t colors[HEX_COUNT * 3];
+    uint8_t colors[APP_HEX_COUNT * 3];
 
 } app_config_hex_t;
 

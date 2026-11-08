@@ -23,7 +23,7 @@ esp_err_t platform_led_init() {
 
     led_strip_rmt_config_t rmt_config = {
         .resolution_hz = 10 * 1000 * 1000,
-        .flags.with_dma = false,
+        .flags.with_dma = true,
     };
 
     esp_err_t ret = led_strip_new_rmt_device(&strip_config, &rmt_config, &strip);

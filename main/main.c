@@ -30,7 +30,7 @@ void app_main(void) {
     platform_board_init();
 
     platform_led_init();
-    hex_init();
+    app_hex_init();
     self_test_set_flags(SELF_TEST_LED_OK);
 
     app_state_init();
@@ -40,7 +40,7 @@ void app_main(void) {
     app_config_hex_t hex_state;
 
     if (app_config_hex_load(&hex_state)) {
-        hex_apply_state(&hex_state);
+        app_hex_state_set(&hex_state);
     }
 
     network_config_wifi_t cfg;
