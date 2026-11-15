@@ -1,6 +1,5 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "freertos/queue.h"
 #include "esp_log.h"
 
 #include "platform_board.h"
@@ -8,52 +7,41 @@
 #include "app_config.h"
 #include "app_hex.h"
 #include "app_state.h"
+#include "tasks_common.h"
 
 #define STATE_SAVE_DELAY_MS 30000
 
 static const char* TAG = "APP_STATE";
 
-typedef struct {
-    uint8_t dummy;
-} state_save_evt_t;
+static TaskHandle_t app_state_task_handle = NULL;
 
-static QueueHandle_t state_save_queue = NULL;
-
-static void state_save_task(void* arg);
+static void app_state_task(void* arg);
 
 void app_state_init(void) {
-    state_save_queue = xQueueCreate(1, sizeof(state_save_evt_t));
-
-    if (state_save_queue == NULL) {
-        ESP_LOGE(TAG, "Failed to create state_save_queue");
-        return;
+    BaseType_t ret = xTaskCreate(app_state_task, "app_state_task", APP_STATE_TASK_STACK_SIZE, NULL,
+                                 APP_STATE_TASK_PRIORITY, &app_state_task_handle);
+    if (ret != pdPASS) {
+        ESP_LOGE(TAG, "Could not create app_state_task");
     }
-    xTaskCreate(state_save_task, "state_save_task", 4096, NULL, 4, NULL);
 }
 
 void app_state_notify(void) {
-    if (state_save_queue == NULL) {
+    if (app_state_task_handle == NULL) {
         return;
     }
 
-    state_save_evt_t evt = {0};
-
-    xQueueOverwrite(state_save_queue, &evt);
+    xTaskNotifyGive(app_state_task_handle);
 }
 
-static void state_save_task(void* arg) {
-    state_save_evt_t evt;
+static void app_state_task(void* arg) {
 
     while (1) {
-        if (xQueueReceive(state_save_queue, &evt, portMAX_DELAY) != pdTRUE) {
-            continue;
-        }
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
         ESP_LOGI(TAG, "State changed, waiting before save");
 
         while (1) {
-            if (xQueueReceive(state_save_queue, &evt, pdMS_TO_TICKS(STATE_SAVE_DELAY_MS)) ==
-                pdTRUE) {
+            if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(STATE_SAVE_DELAY_MS)) > 0) {
                 ESP_LOGI(TAG, "State changed again, restarting save timer");
                 continue;
             }

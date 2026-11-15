@@ -86,15 +86,15 @@ static void maintenance_task(void* arg) {
         uint32_t wifi_retry_sec = interval_to_seconds(&cfg.wifi_retry_interval);
         uint32_t auto_update_sec = interval_to_seconds(&cfg.auto_update_interval);
 
-        if (wifi_retry_sec > 0 && !wifi_sta_is_connected()) {
+        if (wifi_retry_sec > 0 && !network_wifi_sta_is_connected()) {
             if ((uptime_sec - last_wifi_retry) >= wifi_retry_sec) {
                 ESP_LOGI(TAG, "STA disconnected, trying reconnect");
-                wifi_sta_reconnect();
+                network_wifi_sta_reconnect();
                 last_wifi_retry = uptime_sec;
             }
         }
 
-        if (auto_update_sec > 0 && wifi_sta_is_connected()) {
+        if (auto_update_sec > 0 && network_wifi_sta_is_connected()) {
             if ((uptime_sec - last_auto_update) >= auto_update_sec) {
                 ota_status_t ota_status;
 

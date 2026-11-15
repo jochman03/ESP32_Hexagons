@@ -33,21 +33,21 @@ void app_main(void) {
     app_hex_init();
     self_test_set_flags(SELF_TEST_LED_OK);
 
-    app_state_init();
     ota_update_init();
 
-    wifi_init();
+    network_wifi_init();
     app_config_hex_t hex_state;
 
     if (app_config_hex_load(&hex_state)) {
         app_hex_state_set(&hex_state);
     }
+    app_state_init();
 
     network_config_wifi_t cfg;
-
     if (!network_config_wifi_load(&cfg)) {
         network_config_wifi_default(&cfg);
     }
+
     self_test_set_flags(SELF_TEST_CONFIG_OK);
     vTaskDelay(pdMS_TO_TICKS(50));
 
@@ -58,7 +58,7 @@ void app_main(void) {
         network_config_wifi_save(&cfg);
     }
 
-    wifi_start(&cfg);
+    network_wifi_start(&cfg);
     self_test_start_ota();
     maintenance_start();
 }

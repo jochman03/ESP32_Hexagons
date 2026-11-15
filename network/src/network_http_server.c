@@ -73,7 +73,7 @@ extern const uint8_t config_script_js_end[] asm("_binary_config_script_js_end");
 
 static void wifi_reconfigure_delayed_task(void* arg) {
     vTaskDelay(pdMS_TO_TICKS(700));
-    wifi_reconfigure();
+    network_wifi_reconfigure();
     vTaskDelete(NULL);
 }
 
@@ -841,7 +841,7 @@ esp_err_t http_server_get_wifi_status_handler(httpd_req_t* req) {
 
     bool sta_connected = esp_wifi_sta_get_ap_info(&ap_info) == ESP_OK;
 
-    esp_netif_t* sta_netif = wifi_get_sta_netif();
+    esp_netif_t* sta_netif = network_wifi_get_sta_netif();
     if (sta_netif != NULL) {
         esp_netif_get_ip_info(sta_netif, &ip_info);
     }
@@ -1220,10 +1220,10 @@ static httpd_handle_t http_server_configure() {
     config.core_id = HTTP_SERVER_TASK_CORE_ID;
 
     // Adjust the default priority to 1 less than the wifi application task
-    config.task_priority = HTTP_SERVER_TASK_PRIORITY;
+    config.task_priority = NETWORK_HTTP_SERVER_TASK_PRIORITY;
 
     // Bump up the stack size (default is 4096)
-    config.stack_size = HTTP_SERVER_TASK_STACK_SIZE;
+    config.stack_size = NETWORK_HTTP_SERVER_TASK_STACK_SIZE;
 
     // Increase uri handlers
     config.max_uri_handlers = 30;

@@ -35,8 +35,8 @@ void app_hex_init(void) {
         return;
     }
 
-    BaseType_t ret =
-        xTaskCreate(app_hex_task, "HEX_TASK", HEX_TASK_STACK_SIZE, NULL, HEX_TASK_PRIORITY, NULL);
+    BaseType_t ret = xTaskCreate(app_hex_task, "HEX_TASK", APP_HEX_TASK_STACK_SIZE, NULL,
+                                 APP_HEX_TASK_PRIORITY, NULL);
 
     if (ret != pdPASS) {
         ESP_LOGE(tag, "Could not create HEX_TASK");
