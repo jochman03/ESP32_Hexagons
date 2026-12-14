@@ -2,8 +2,6 @@ async function loadConfig() {
     const res = await fetch("/getConfig.json");
     const data = await res.json();
 
-    // console.log(data);
-
     // AP
     let apMode = document.getElementById("apMode");
     let apSSID = document.getElementById("apSsid");
@@ -11,16 +9,11 @@ async function loadConfig() {
     let apChannel = document.getElementById("apChannel");
     let apHidden = document.getElementById("apHidden");
 
-    apMode.value = data.ap_mode;
+    apMode.value = data.ap_mode ? "1" : "0";
     apSSID.value = data.ap_ssid;
     apPass.value = data.ap_pass;
     apChannel.value = data.ap_channel;
-    if (data.ap_hidden == "1") {
-        apHidden.checked = true;
-    }
-    else {
-        apHidden.checked = false;
-    }
+    apHidden.checked = data.ap_hidden;
 
     // STA
     let staSSID = document.getElementById("staSsid");
@@ -37,12 +30,7 @@ async function loadConfig() {
     staMask.value = data.sta_mask;
     staGateway.value = data.sta_gateway;
     staDns.value = data.sta_dns;
-    if (data.sta_dhcp == "1") {
-        staDHCP.checked = true;
-    }
-    else {
-        staDHCP.checked = false;
-    }
+    staDHCP.checked = data.sta_dhcp;
 
     updateDHCP();
 
@@ -59,18 +47,12 @@ function updateDHCP() {
 }
 
 async function saveAP() {
-    let apMode = document.getElementById("apMode").value;
-    let apSSID = document.getElementById("apSsid").value;
-    let apPass = document.getElementById("apPassword").value;
-    let apChannel = document.getElementById("apChannel").value;
-    let apHidden = document.getElementById("apHidden").checked ? "1" : "0";
-
     const payload = {
-        ap_mode: apMode,
-        ap_ssid: apSSID,
-        ap_pass: apPass,
-        ap_channel: apChannel,
-        ap_hidden: apHidden
+        ap_mode: document.getElementById("apMode").value === "1",
+        ap_ssid: document.getElementById("apSsid").value,
+        ap_pass: document.getElementById("apPassword").value,
+        ap_channel: Number(document.getElementById("apChannel").value),
+        ap_hidden: document.getElementById("apHidden").checked
     };
 
     const res = await fetch("/saveAPConfig", {
@@ -78,18 +60,19 @@ async function saveAP() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
     });
+
     if (!res.ok) {
-        console.error("ESP error:", await res.text());
-    } else {
-        console.log("OK");
+        console.error("AP config save failed:", await res.text());
+        return;
     }
+
+    console.log("AP configuration saved");
 }
 
 async function saveSTA() {
     let staSSID = document.getElementById("staSsid").value;
     let staPass = document.getElementById("staPassword").value;
-    let staDHCP = document.getElementById("staDhcp").checked ? "1" : "0";
-    let staIP = document.getElementById("staIp").value;
+    let staDHCP = document.getElementById("staDhcp").checked;    let staIP = document.getElementById("staIp").value;
     let staMask = document.getElementById("staMask").value;
     let staGateway = document.getElementById("staGateway").value;
     let staDns = document.getElementById("staDns").value;
@@ -269,22 +252,22 @@ async function loadMaintenanceConfig() {
 
     const cfg = await res.json();
 
-    document.getElementById("wifiRetryEnabled").checked = cfg.wifi_retry_enabled == 1;
+    document.getElementById("wifiRetryEnabled").checked = cfg.wifi_retry_enabled;
     document.getElementById("wifiRetryEvery").value = String(cfg.wifi_retry_every);
     document.getElementById("wifiRetryUnit").value = String(cfg.wifi_retry_unit);
 
-    document.getElementById("autoUpdateEnabled").checked = cfg.auto_update_enabled == 1;
+    document.getElementById("autoUpdateEnabled").checked = cfg.auto_update_enabled;
     document.getElementById("autoUpdateEvery").value = String(cfg.auto_update_every);
     document.getElementById("autoUpdateUnit").value = String(cfg.auto_update_unit);
 }
 
 async function saveMaintenanceConfig() {
     const payload = {
-        wifi_retry_enabled: document.getElementById("wifiRetryEnabled").checked ? 1 : 0,
+        wifi_retry_enabled: document.getElementById("wifiRetryEnabled").checked,
         wifi_retry_every: clampEvery(document.getElementById("wifiRetryEvery").value),
         wifi_retry_unit: Number(document.getElementById("wifiRetryUnit").value),
 
-        auto_update_enabled: document.getElementById("autoUpdateEnabled").checked ? 1 : 0,
+        auto_update_enabled: document.getElementById("autoUpdateEnabled").checked,
         auto_update_every: clampEvery(document.getElementById("autoUpdateEvery").value),
         auto_update_unit: Number(document.getElementById("autoUpdateUnit").value)
     };

@@ -19,6 +19,7 @@
 void app_hex_init(void);
 
 bool app_hex_colors_set(const uint8_t colors[APP_HEX_COUNT * 3U]);
+bool app_hex_colors_get(uint8_t colors[APP_HEX_COUNT * 3U]);
 
 bool app_hex_color_set(size_t index, const uint8_t color[3]);
 bool app_hex_color_get(size_t index, uint8_t color[3]);

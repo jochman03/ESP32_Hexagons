@@ -50,13 +50,39 @@ bool app_hex_colors_set(const uint8_t colors[APP_HEX_COUNT * 3U]) {
     if (colors_mutex == NULL) {
         return false;
     }
-    if (xSemaphoreTake(colors_mutex, portMAX_DELAY) == pdTRUE) {
-        memcpy(target_colors, colors, sizeof(target_colors));
-        xSemaphoreGive(colors_mutex);
-        app_state_notify();
-        return true;
+    if (xSemaphoreTake(colors_mutex, portMAX_DELAY) != pdTRUE) {
+        return false;
     }
-    return false;
+
+    bool changed = memcmp(target_colors, colors, sizeof(target_colors)) != 0;
+    if (changed) {
+        memcpy(target_colors, colors, sizeof(target_colors));
+    }
+
+    xSemaphoreGive(colors_mutex);
+
+    if (changed) {
+        app_state_notify();
+    }
+    return true;
+}
+
+bool app_hex_colors_get(uint8_t colors[APP_HEX_COUNT * 3U]) {
+    if (colors == NULL) {
+        return false;
+    }
+    if (colors_mutex == NULL) {
+        return false;
+    }
+    if (xSemaphoreTake(colors_mutex, portMAX_DELAY) != pdTRUE) {
+        return false;
+    }
+
+    memcpy(colors, target_colors, sizeof(target_colors));
+
+    xSemaphoreGive(colors_mutex);
+
+    return true;
 }
 
 bool app_hex_color_set(size_t index, const uint8_t color[3]) {
@@ -66,13 +92,22 @@ bool app_hex_color_set(size_t index, const uint8_t color[3]) {
     if (colors_mutex == NULL) {
         return false;
     }
-    if (xSemaphoreTake(colors_mutex, portMAX_DELAY) == pdTRUE) {
-        memcpy(&target_colors[index * 3U], color, 3);
-        xSemaphoreGive(colors_mutex);
-        app_state_notify();
-        return true;
+    if (xSemaphoreTake(colors_mutex, portMAX_DELAY) != pdTRUE) {
+        return false;
     }
-    return false;
+
+    uint8_t* current_color = &target_colors[index * 3U];
+    bool changed = memcmp(current_color, color, 3U) != 0;
+    if (changed) {
+        memcpy(current_color, color, 3);
+    }
+
+    xSemaphoreGive(colors_mutex);
+
+    if (changed) {
+        app_state_notify();
+    }
+    return true;
 }
 
 bool app_hex_color_get(size_t index, uint8_t color[3]) {
@@ -82,21 +117,31 @@ bool app_hex_color_get(size_t index, uint8_t color[3]) {
     if (colors_mutex == NULL) {
         return false;
     }
-    if (xSemaphoreTake(colors_mutex, portMAX_DELAY) == pdTRUE) {
-        memcpy(color, &target_colors[index * 3U], 3U);
-        xSemaphoreGive(colors_mutex);
-        return true;
+    if (xSemaphoreTake(colors_mutex, portMAX_DELAY) != pdTRUE) {
+        return false;
     }
-    return false;
+
+    memcpy(color, &target_colors[index * 3U], 3U);
+    xSemaphoreGive(colors_mutex);
+    return true;
 }
 
 void app_hex_enabled_set(bool enabled) {
     if (colors_mutex == NULL) {
         return;
     }
-    if (xSemaphoreTake(colors_mutex, portMAX_DELAY) == pdTRUE) {
+    if (xSemaphoreTake(colors_mutex, portMAX_DELAY) != pdTRUE) {
+        return;
+    }
+
+    bool changed = (hex_enabled != enabled);
+    if (changed) {
         hex_enabled = enabled;
-        xSemaphoreGive(colors_mutex);
+    }
+
+    xSemaphoreGive(colors_mutex);
+
+    if (changed) {
         app_state_notify();
     }
 }
@@ -105,11 +150,12 @@ bool app_hex_enabled_get(void) {
     if (colors_mutex == NULL) {
         return false;
     }
-    bool enabled = false;
-    if (xSemaphoreTake(colors_mutex, portMAX_DELAY) == pdTRUE) {
-        enabled = hex_enabled;
-        xSemaphoreGive(colors_mutex);
+    if (xSemaphoreTake(colors_mutex, portMAX_DELAY) != pdTRUE) {
+        return false;
     }
+
+    bool enabled = hex_enabled;
+    xSemaphoreGive(colors_mutex);
     return enabled;
 }
 
@@ -120,19 +166,19 @@ bool app_hex_state_get(app_config_hex_t* state) {
     if (colors_mutex == NULL) {
         return false;
     }
-
-    if (xSemaphoreTake(colors_mutex, portMAX_DELAY) == pdTRUE) {
-        memcpy(state->colors, target_colors, sizeof(target_colors));
-        state->enabled = hex_enabled;
-        xSemaphoreGive(colors_mutex);
-
-        state->mode = app_effects_mode_get();
-        state->speed = app_effects_speed_get();
-        state->version = CONFIG_VERSION;
-        state->valid = true;
-        return true;
+    if (xSemaphoreTake(colors_mutex, portMAX_DELAY) != pdTRUE) {
+        return false;
     }
-    return false;
+
+    memcpy(state->colors, target_colors, sizeof(target_colors));
+    state->enabled = hex_enabled;
+    xSemaphoreGive(colors_mutex);
+
+    state->mode = app_effects_mode_get();
+    state->speed = app_effects_speed_get();
+    state->version = CONFIG_VERSION;
+    state->valid = true;
+    return true;
 }
 
 bool app_hex_state_set(const app_config_hex_t* state) {
@@ -145,16 +191,16 @@ bool app_hex_state_set(const app_config_hex_t* state) {
     if (colors_mutex == NULL) {
         return false;
     }
-    if (xSemaphoreTake(colors_mutex, portMAX_DELAY) == pdTRUE) {
-        memcpy(target_colors, state->colors, sizeof(state->colors));
-        hex_enabled = state->enabled;
-        xSemaphoreGive(colors_mutex);
-        app_effects_mode_set(state->mode);
-        app_effects_speed_set(state->speed);
-
-        return true;
+    if (xSemaphoreTake(colors_mutex, portMAX_DELAY) != pdTRUE) {
+        return false;
     }
-    return false;
+    memcpy(target_colors, state->colors, sizeof(state->colors));
+    hex_enabled = state->enabled;
+    xSemaphoreGive(colors_mutex);
+    app_effects_mode_set(state->mode);
+    app_effects_speed_set(state->speed);
+
+    return true;
 }
 
 static void app_hex_task(void* arg) {
@@ -177,35 +223,36 @@ static void app_hex_update(uint32_t delta_ms) {
     if (colors_mutex == NULL) {
         return;
     }
-    if (xSemaphoreTake(colors_mutex, portMAX_DELAY) == pdTRUE) {
-        bool enabled = hex_enabled;
-        uint8_t target[APP_HEX_COUNT * 3U] = {0};
-        memcpy(target, target_colors, sizeof(target_colors));
-        xSemaphoreGive(colors_mutex);
-
-        uint8_t brightness[APP_HEX_COUNT] = {0};
-        app_effects_update(delta_ms, brightness);
-
-        for (size_t i = 0; i < APP_HEX_COUNT; ++i) {
-            size_t offset = i * 3U;
-            if (enabled) {
-                for (size_t j = 0; j < 3; ++j) {
-                    target[offset + j] =
-                        (uint8_t)(((uint32_t)target[offset + j] * (uint32_t)brightness[i]) /
-                                  APP_EFFECTS_MAX_BRIGHTNESS);
-                }
-            } else {
-                for (size_t j = 0; j < 3; ++j) {
-                    target[offset + j] = 0;
-                }
-            }
-
-            color_update(&current_colors[offset], &target[offset]);
-            platform_led_set_pixel(i, current_colors[offset], current_colors[offset + 1U],
-                                   current_colors[offset + 2U]);
-        }
-        platform_led_refresh();
+    if (xSemaphoreTake(colors_mutex, portMAX_DELAY) != pdTRUE) {
+        return;
     }
+    bool enabled = hex_enabled;
+    uint8_t target[APP_HEX_COUNT * 3U] = {0};
+    memcpy(target, target_colors, sizeof(target_colors));
+    xSemaphoreGive(colors_mutex);
+
+    uint8_t brightness[APP_HEX_COUNT] = {0};
+    app_effects_update(delta_ms, brightness);
+
+    for (size_t i = 0; i < APP_HEX_COUNT; ++i) {
+        size_t offset = i * 3U;
+        if (enabled) {
+            for (size_t j = 0; j < 3; ++j) {
+                target[offset + j] =
+                    (uint8_t)(((uint32_t)target[offset + j] * (uint32_t)brightness[i]) /
+                              APP_EFFECTS_MAX_BRIGHTNESS);
+            }
+        } else {
+            for (size_t j = 0; j < 3; ++j) {
+                target[offset + j] = 0;
+            }
+        }
+
+        color_update(&current_colors[offset], &target[offset]);
+        platform_led_set_pixel(i, current_colors[offset], current_colors[offset + 1U],
+                               current_colors[offset + 2U]);
+    }
+    platform_led_refresh();
 }
 
 static void color_update(uint8_t current[3], const uint8_t target[3]) {

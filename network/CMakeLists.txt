@@ -1,15 +1,22 @@
 idf_component_register(
     SRCS
         "src/network_wifi.c"
-        "src/network_http_server.c"
         "src/network_ota.c"
         "src/network_iot_client.c"
         "src/network_maintenance.c"
         "src/network_self_test.c"
         "src/network_config.c"
 
+        "src/http/network_http_server.c"
+        "src/http/network_http_json.c"
+        "src/http/network_http_led.c"
+        "src/http/network_http_wifi.c"
+        "src/http/network_http_maintenance.c"
+
+
     INCLUDE_DIRS
         "inc"
+        "inc/http"
 
     REQUIRES
         app

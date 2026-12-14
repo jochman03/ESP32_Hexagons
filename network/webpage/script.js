@@ -3,17 +3,31 @@ const ctx = canvas.getContext("2d");
 const colorPicker = document.getElementById("hexColor");
 
 const modeSelector = document.getElementById("modeSelect");
-const effectSpeedRow = document.getElementById("effect_speed");
 
-let isDragging = false;
-let lastHex = -1;
+let is_dragging = false;
+let last_hex = -1;
 
-let g_radius = 40.0;
-let start_point = point(300, 350);
+const hex_radius = 40;
+const start_point = point(300, 350);
 
 let tab_color = [];
 let tab_points = [start_point];
 let tab_hexes = [];
+
+async function post_json(url, payload){
+    const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+        console.error("ESP error:", await res.text());
+    } else {
+        console.log("OK");
+    }
+    return res.ok;
+}
 
 function select_mode() {
     sendMode();
@@ -39,22 +53,22 @@ function fill_tab_points() {
 function point_transform(p, dir) {
     switch (dir) {
         case 0:
-            return point(p.x + 3.0 / 2.0 * g_radius, p.y - g_radius * Math.sqrt(3) / 2.0);
+            return point(p.x + 3.0 / 2.0 * hex_radius, p.y - hex_radius * Math.sqrt(3) / 2.0);
 
         case 1:
-            return point(p.x + 3.0 / 2.0 * g_radius, p.y + g_radius * Math.sqrt(3) / 2.0);
+            return point(p.x + 3.0 / 2.0 * hex_radius, p.y + hex_radius * Math.sqrt(3) / 2.0);
 
         case 2:
-            return point(p.x, p.y + g_radius * Math.sqrt(3));
+            return point(p.x, p.y + hex_radius * Math.sqrt(3));
 
         case 3:
-            return point(p.x - 3.0 / 2.0 * g_radius, p.y + g_radius * Math.sqrt(3) / 2.0);
+            return point(p.x - 3.0 / 2.0 * hex_radius, p.y + hex_radius * Math.sqrt(3) / 2.0);
 
         case 4:
-            return point(p.x - 3.0 / 2.0 * g_radius, p.y - g_radius * Math.sqrt(3) / 2.0);
+            return point(p.x - 3.0 / 2.0 * hex_radius, p.y - hex_radius * Math.sqrt(3) / 2.0);
 
         case 5:
-            return point(p.x, p.y - g_radius * Math.sqrt(3));
+            return point(p.x, p.y - hex_radius * Math.sqrt(3));
 
         default:
             return point(0, 0);
@@ -68,11 +82,11 @@ function getHexLayoutBounds() {
     let maxY = -Infinity;
 
     for (const p of tab_points) {
-        minX = Math.min(minX, p.x - g_radius);
-        maxX = Math.max(maxX, p.x + g_radius);
+        minX = Math.min(minX, p.x - hex_radius);
+        maxX = Math.max(maxX, p.x + hex_radius);
 
-        minY = Math.min(minY, p.y - g_radius);
-        maxY = Math.max(maxY, p.y + g_radius);
+        minY = Math.min(minY, p.y - hex_radius);
+        maxY = Math.max(maxY, p.y + hex_radius);
     }
 
     return {
@@ -137,12 +151,13 @@ function drawHexes() {
 
         const px = offsetX + p.x * scale;
         const py = offsetY + p.y * scale;
-        const rr = g_radius * scale;
+        const rr = hex_radius * scale;
 
         const hex = createHex(point(px, py), rr);
 
         ctx.lineWidth = Math.max(1, 2 * dpr);
-        ctx.fillStyle = tab_color[i % tab_color.length];
+        const [r, g, b] = tab_color[i % tab_color.length];
+        ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
         ctx.strokeStyle = "#000000";
 
         ctx.fill(hex);
@@ -152,34 +167,9 @@ function drawHexes() {
     }
 }
 
-function deg_to_rad(deg) {
-    return deg / 180 * Math.PI;
-}
 
 function point(x, y) {
     return { x, y };
-}
-
-function vector(p1, p2) {
-    return { p1, p2 };
-}
-
-function rotate_vector(vec, ang) {
-    const p1 = vec.p1;
-    const p2 = vec.p2;
-
-    const p = point(p2.x - p1.x, p2.y - p1.y);
-
-    const rad = deg_to_rad(ang);
-    const c = Math.cos(rad);
-    const s = Math.sin(rad);
-
-    const new_x = p.x * c - p.y * s;
-    const new_y = p.x * s + p.y * c;
-
-    const rotated_p2 = point(p1.x + new_x, p1.y + new_y);
-
-    return vector(p1, rotated_p2);
 }
 
 function createHex(p, radius) {
@@ -204,9 +194,7 @@ async function loadColors() {
     const r = await fetch("/getColors.json");
     const j = await r.json();
 
-    const colors = j.colors;
-
-    tab_color = colors.map(([r, g, b]) => `rgb(${r},${g},${b})`);
+    tab_color = j.colors;
 
     tab_points = [start_point];
     fill_tab_points();
@@ -230,125 +218,74 @@ function getHexIndexAt(e) {
 }
 
 canvas.addEventListener("pointerdown", (e) => {
-    isDragging = true;
-    lastHex = -1;
+    is_dragging = true;
+    last_hex = -1;
 
     canvas.setPointerCapture?.(e.pointerId);
 
     const i = getHexIndexAt(e);
 
     if (i !== -1) {
-        lastHex = i;
+        last_hex = i;
         triggerHex(i);
     }
 });
 
 canvas.addEventListener("pointermove", (e) => {
-    if (!isDragging) {
+    if (!is_dragging) {
         return;
     }
 
     const i = getHexIndexAt(e);
 
-    if (i !== -1 && i !== lastHex) {
-        lastHex = i;
+    if (i !== -1 && i !== last_hex) {
+        last_hex = i;
         triggerHex(i);
     }
 });
 
 canvas.addEventListener("pointerup", (e) => {
-    if (isDragging) {
+    if (is_dragging) {
         sendColor();
     }
 
     canvas.releasePointerCapture?.(e.pointerId);
 
-    isDragging = false;
-    lastHex = -1;
+    is_dragging = false;
+    last_hex = -1;
 });
 
 canvas.addEventListener("pointercancel", () => {
-    isDragging = false;
-    lastHex = -1;
-});
-
-canvas.addEventListener("pointerleave", () => {
-    isDragging = false;
-    lastHex = -1;
+    is_dragging = false;
+    last_hex = -1;
 });
 
 function hexToRgb(hex) {
-    return {
-        r: parseInt(hex.slice(1, 3), 16),
-        g: parseInt(hex.slice(3, 5), 16),
-        b: parseInt(hex.slice(5, 7), 16)
-    };
+    return [
+        parseInt(hex.slice(1, 3), 16),
+        parseInt(hex.slice(3, 5), 16),
+        parseInt(hex.slice(5, 7), 16)
+    ];
 }
 
 function triggerHex(i) {
-    const { r, g, b } = hexToRgb(colorPicker.value);
-
-    tab_color[i] = `rgb(${r},${g},${b})`;
-
+    tab_color[i] = hexToRgb(colorPicker.value);
     drawHexes();
 }
 
-function rgbconvert(s) {
-    const m = s.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
-
-    if (!m) {
-        return [0, 0, 0];
-    }
-
-    return [Number(m[1]), Number(m[2]), Number(m[3])];
-}
-
 async function sendColor() {
-    const colors = tab_color.map(rgbconvert);
-
-    const res = await fetch("/setColors", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ colors })
-    });
-
-    if (!res.ok) {
-        console.error("ESP error:", await res.text());
-    } else {
-        console.log("OK");
-    }
+    return post_json("/setColors", { colors: tab_color });
 }
 
 async function sendSpeed() {
-    const value = document.getElementById("rangeSpeed").value;
-
-    const res = await fetch("/setSpeed", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ value })
-    });
-
-    if (!res.ok) {
-        console.error("ESP error:", await res.text());
-    } else {
-        console.log("OK");
-    }
+    const value = Number(document.getElementById("rangeSpeed").value);
+    return post_json("/setSpeed", { value });
 }
 
 async function sendMode() {
-    const value = modeSelector.value;
+    const value = Number(modeSelector.value);
 
-    const res = await fetch("/setMode", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ value })
-    });
-
-    if (!res.ok) {
-        console.error("ESP error:", await res.text());
-    } else {
-        console.log("OK");
-    }
+    return post_json("/setMode", { value });
 }
 
 async function loadStatus() {
@@ -360,31 +297,12 @@ async function loadStatus() {
     modeSelector.value = data.mode;
     document.getElementById("rangeSpeed").value = data.speed;
 
-    if (data.enabled == "1" || data.enabled == 1 || data.enabled === true) {
-        hexEnabled.checked = true;
-    } else {
-        hexEnabled.checked = false;
-    }
+    hexEnabled.checked = data.enabled;
 }
 
 async function setHexEnabled() {
-    const hexEnabled = document.getElementById("hexEnabled");
-
-    const payload = {
-        enabled: hexEnabled.checked ? 1 : 0
-    };
-
-    const res = await fetch("/setHexEnabled", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify(payload)
-    });
-
-    if (!res.ok) {
-        console.error("ESP error:", await res.text());
-    }
+    const enabled = document.getElementById("hexEnabled").checked;
+    return post_json("/setHexEnabled", { enabled });
 }
 
 window.addEventListener("resize", resize);

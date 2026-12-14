@@ -95,8 +95,11 @@ void app_effects_mode_set(app_effects_mode_t mode) {
     if (mode < APP_EFFECTS_STATIC || mode > APP_EFFECTS_STARLIGHT) {
         return;
     }
-    atomic_store(&effects_mode, (int)mode);
-    app_state_notify();
+
+    int previous_mode = atomic_exchange(&effects_mode, (int)mode);
+    if (previous_mode != (int)mode) {
+        app_state_notify();
+    }
 }
 
 app_effects_mode_t app_effects_mode_get(void) {
@@ -104,8 +107,10 @@ app_effects_mode_t app_effects_mode_get(void) {
 }
 
 void app_effects_speed_set(uint8_t speed) {
-    atomic_store(&effects_speed, speed);
-    app_state_notify();
+    int previous_speed = atomic_exchange(&effects_speed, speed);
+    if (previous_speed != speed) {
+        app_state_notify();
+    }
 }
 
 uint8_t app_effects_speed_get(void) {
